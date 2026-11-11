@@ -1,8 +1,8 @@
 {
   "name": "dsh-mobile-extensions-demo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
-  "description": "手机扩展示例插件（DSH）：随包带三个示例扩展，装上之后手机的扩展页就能安装它们。",
+  "description": "手机扩展示例插件（DSH）：随包带一个示例扩展（记事本），装上之后手机的扩展页就能安装它。",
   "license": "MIT",
   "main": "./index.js",
   "exports": {
