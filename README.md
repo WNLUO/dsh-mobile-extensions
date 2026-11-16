@@ -39,16 +39,15 @@
 2. 扩展目录放在包内那个位置，比如 `extensions/<名字>/`。
 3. 用户按正常方式装这个插件，他的手机连上电脑后，扩展页里就会出现你带的扩展。
 
-`plugin/` 目录就是一个能直接装的完整样板，带着 `notes`（记事本）示例。要取电脑上的数据，
-还得在插件 `package.json` 里加 `dshMobileDataServices`，见作者须知第 5.5 节。
+要取电脑上的数据，还得在插件 `package.json` 里加 `dshMobileDataServices`，见作者须知第 5.5 节。
+一个能直接照抄的插件骨架在作者须知第 8、10 节（入口 `index.js`、`cordis.patch.yml`、启动列表
+各写在哪）；扩展本身就从 `docs/extension-sample/` 起步。
 
 ## 目录
 
 ```
 docs/extension-authoring.md      作者须知（唯一来源，发布时同步进插件包）
-docs/extension-sample/           最小可用样例
-samples/                         更完整的示例（现有：记事本，可直接走本地开发通道）
-plugin/                          示例插件包：装着记事本示例扩展，可装进 DSH
+docs/extension-sample/           最小可用样例（唯一一份，两个文件）
 ```
 
 ## 许可
