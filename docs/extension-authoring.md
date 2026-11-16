@@ -941,7 +941,30 @@ export function apply(ctx) {
 - 要注册自己的 HTTP 路由给扩展页取数（`host.data`）时，别在 `apply` 里直接
   `ctx.get('webServer')`：插件常常比 `webServer` 先加载，那一刻拿到的还是 `undefined`，
   路由就永远挂不上。导出 `inject = ['webServer']`，在 `ctx.inject(['webServer'], (scoped) => {
-  ... })` 里挂，服务发布后它会跑、服务被替换时会重跑。
+  ... })` 里挂，服务发布后它会跑、服务被替换时会重跑：
+
+  ```js
+  export const inject = ['webServer']
+
+  export function apply(ctx) {
+    ctx.inject(['webServer'], (scoped) => {
+      scoped.effect(() => scoped.webServer.register({
+        kind: 'prefix',                 // 'prefix' 认一段前缀，'exact' 只认整条路径
+        path: '/api/dsh-email',
+        handler: (req, res) => {         // ← **两个参数**：request 与 response
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end('{"ok":true}');
+        },
+      }), 'dsh-email: api routes')
+    })
+  }
+  ```
+
+  **`handler` 只收 `(req, res)` 两个参数。** 别照别处见过的 `(ctx, req, res)` 写三个 ——
+  多写一个不报错：宿主把 `res` 塞在第二位，你的 `res` 就成了 `undefined`，每个请求都在
+  `res.writeHead` 上抛，宿主回一个**空正文的 400**，日志里一点线索都没有。2026-11-17 真机
+  上就是这么栽的：手机上每一条取数都是 400，而宿主侧测试全绿（测试里的假宿主照我们的签名
+  调，自然看不出）。
 - **`apply` 里抛异常会拖垮整个 DSH 启动**。装载失败只记日志、别往外抛 —— 少一个插件不该让
   宿主起不来。
 
