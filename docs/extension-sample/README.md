@@ -30,9 +30,11 @@ index.html      入口页（固定这个名）
   `dsh-extension-reply` 那个事件按 `id` 回。
 - **挑文件 / 存文件 / 存自己那份数据**：三个入口都在 `window.__dshExtension` 上，而且
   **只在对应能力被授予时才存在** —— 所以先判存在再画按钮（这份样例就是这么写的）。
-- **取数那条通道用不了时，页面该怎么说**：这份样例的清单里**没有**声明 `hostData`，所以
-  `window.__dshHostFetch` 根本不存在，页面上那一段会如实说「这一页没有向宿主取数」，而不是
-  一直转圈。真要取数，得让你的插件在 `package.json` 里声明 `dshMobileDataServices`（作者须知第 5.5 节）。
+- **取数那条通道没连上后台时，页面该怎么说**：这份样例故意用了一个没登记的服务名，取数会拿到
+  一条带 `code` 的失败响应，页面如实说「取不到数据」，而不是一直转圈。`window.__dshHostFetch`
+  由 App 注入，跟清单里有没有 `hostData` 无关；新写法也不用声明 `hostData` —— 页面照常
+  `fetch('/api/…')`（2026-12-10 起自动接管），让**你的插件**在 `package.json` 里声明
+  `dshMobileDataServices` 就行（作者须知第 5.5 节）。
 - **对话页常驻状态条（`dock`）**：清单里声明了 `dock`，点页面上的按钮发一条
   `{ kind: 'dock', content: { revision, segments } }` 就能更新它（作者须知第 2.03 节）。
 

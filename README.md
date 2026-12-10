@@ -43,11 +43,25 @@
 一个能直接照抄的插件骨架在作者须知第 8、10 节（入口 `index.js`、`cordis.patch.yml`、启动列表
 各写在哪）；扩展本身就从 `docs/extension-sample/` 起步。
 
+## 发布前自检
+
+扩展目录做好后，在本仓库根跑一条纯 Node 命令（不需要装任何依赖）：
+
+```
+node scripts/validate-extension.mjs docs/extension-sample
+```
+
+它逐条检查：`manifest.json` 能否解析、`apiVersion` 是否合法（当前为 `"1"`）、入口 `index.html`
+是否存在、文件数 / 单文件 / 整包大小是否越过 400 / 8 MB / 20 MB、相对路径有没有越出扩展目录，
+以及 `toolbar` 的形状（每项 `id` / `label` / `icon`，最多 4 项）。全过退出码 0，任何一项不过
+退出码 1，可直接接进你自己的构建脚本。它只读文件，不改包。
+
 ## 目录
 
 ```
 docs/extension-authoring.md      作者须知（唯一来源，发布时同步进插件包）
 docs/extension-sample/           最小可用样例（唯一一份，两个文件）
+scripts/validate-extension.mjs   发布前自检（纯 Node，无依赖）
 ```
 
 ## 许可
