@@ -215,86 +215,6 @@ libs/…             你自己的库、样式、字体，相对路径引用
   横滑（平移内容、左右翻页），声明 `"swipe": "off"`，否则那条手势会被外层抢走。
 - **写歪了按 `screen` 处理**：改缺省会悄悄改掉所有已装扩展的行为，所以缺省刻意保守。
 
-### 2.03 在对话页放一条常驻状态条（`dock`）
-
-除了「推一屏 / 浮层 / 侧栏」，扩展还可以在对话页**输入区上方那一叠**里占一条常驻状态条：
-它跟官方的待办 / 目标 / 后台任务那几条排在一起，用户点右上角那颗「收起」会一起收起。
-App 只按你给的几段数据画原生条，**不加载你的页面代码** —— 所以页面没开着，这条也还在。
-
-清单里声明：
-
-```json
-"dock": {
-  "order": 100,
-  "tone": "info",
-  "openOnTap": true,
-  "segments": [
-    { "text": "正在同步 3 项", "tone": "info" }
-  ]
-}
-```
-
-- `order`：排序号，小的在前（默认 100，夹在 0..10000）；同号按安装先后。
-- `tone`：整条的兜底语气（段里没写语气时用它）。
-- `openOnTap`：点这条打开你自己的扩展页（默认 `false`）。从对话页点开时那一页会带上当前会话身份，`chat.draft.read` / `chat.draft.write` 才找得到这条会话的输入框。
-- `segments`：静态默认内容，最多 3 段；可以不写，等运行时内容推上来再画。
-
-**一段**就是一行短文字 + 一个语义语气：`neutral` / `info` / `success` / `warn` / `danger`。
-颜色由 App 按主题映射，**不要自己带色值**；单段最多 120 字（超了截断），空段会被丢掉。
-
-运行时更新内容：在页面里发一条消息（走第 5 节那条桥，能力 `card.write`，装完就有）：
-
-```js
-window.ReactNativeWebView.postMessage(JSON.stringify({
-  kind: 'dock',
-  content: {
-    revision: 4,                    // 随便一个递增数，只用来去重
-    segments: [
-      { text: '已同步 12 / 20', tone: 'info' },
-      { text: '2 项失败', tone: 'warn' },
-    ],
-  },
-}));
-```
-
-推空段（`segments: []`）＝撤掉这条状态条。内容会落本机，关掉页面再回来还是上一次那份。
-
-几条要知道的：
-
-- **最多同时画 3 条**扩展状态条（按 `order` 取前三条）；别指望靠数量刷存在感。
-- 状态条只显示文字和语义色点，**没有按钮**；要交互就 `openOnTap` 打开页面再做。
-- 用户可以在「设置 → 扩展」里单独关掉某一条；关掉后不再画、也不再取内容。
-- 读不到 / 数据坏了 / 没有内容：整条不画，不弹错 —— 扩展的毛病不该在对话页上蹦错误。
-- 它不占扩展页的位置，也不改页面的 `placement`。
-- 这条默认画在对话页；想让它改到左侧栏底部占一行，见 2.07。
-
-### 2.07 把常驻状态条放到左侧栏底部（`dock.surface`）
-
-2.03 那条默认画在对话页输入区上方。想让同一条状态改在左侧栏底部常驻，给 `dock` 声明加一格：
-
-```json
-"dock": {
-  "surface": "sidebar",
-  "order": 100,
-  "tone": "info",
-  "openOnTap": true,
-  "segments": [
-    { "text": "正在同步 3 项", "tone": "info" }
-  ]
-}
-```
-
-- `surface` 只认 `"chat"`（缺省）和 `"sidebar"`。不写、写歪都按 `"chat"`，老扩展不受影响。
-  两处互斥：声明 `sidebar` 后就只出现在左侧栏底部，不再进对话页那一叠。
-- 左侧栏底部**最多同时画 3 条**（仍按 `order` 取前三条），每条只占一行：文字 + 语义色点，
-  窄屏上一行截断。App 自己画原生行，**不加载你的页面代码**，页面没开着这条也还在。
-- 内容来源与 2.03 完全一样：`segments` 静态默认，或页面在运行时发
-  `{ kind: 'dock', content: { revision, segments } }` 推送（见 2.03 的例子）。关掉页面显示上一次
-  落在本机的那份；App **不会定时去取**，所以别指望页面没开也会自己刷新 —— 要更新就在页面里推。
-- `openOnTap`、用户隐藏偏好也共用 2.03 那套：点可点那条打开你的扩展页，用户在设置里关掉就不画。
-- 单段最多 120 字、语气只给那五档、坏声明当没这条 —— 这些收窄规则与 2.03 一字不差，
-  别把长句堆在一段里，侧栏那一行放不下。
-
 ### 2.1 需要 IndexedDB 的页面：声明一个自己的来源（`pageOrigin`）
 
 绝大多数扩展从本地文件加载就够了。但有一类不行：它要把大量内容按站点存起来（IndexedDB），
@@ -462,11 +382,9 @@ window.__DSH_EXTENSION__.device;   // { deviceId: 'office-iMac' } 或 null
 **只有「进去就要数」的整页扩展需要它**。挂在对话里的卡（`content` 那一档）、纯前端的
 小工具不需要声明。
 
-### 3.7 来源、用途与年龄信息
+### 3.7 来源与用途信息
 
-`manifest.json` 可以声明 `purpose`（用途）、`sourceUrl`（真实来源）、`publicUrl`（公开扩展详情）与 `ageRating`。用途缺失时沿用 `description`；链接只接受 HTTPS。`sourcePackage` 由宿主填写真实插件包名，作者不用填。
-
-年龄声明形状为 `{ "system": "采用的评级体系", "value": "体系中的评级", "minAge": 18, "url": "https://评级证据地址" }`。`minAge` 只接受显式的 0–21 整数；没填就保留未知，不从评级文字猜数字，也不默认为全年龄。App 按最低年龄要求本机年龄声明；缺少最低年龄的扩展会明确标为未分级，并按成年访问政策要求确认。声明可在扩展页重置，不收集生日。
+`manifest.json` 可以声明 `purpose`（用途）、`sourceUrl`（真实来源）、`publicUrl`（公开扩展详情）。用途缺失时沿用 `description`；链接只接受 HTTPS。`sourcePackage` 由宿主填写真实插件包名，作者不用填。
 
 要进入公开扩展目录，投稿条目须逐项列出真实扩展 slug（`plugins[].extensions`），不能只填插件包名。目录详情地址对应 `/extensions/<实际 slug>/`；私下安装的插件不会自动出现在公开目录里。
 
@@ -497,14 +415,13 @@ window.__DSH_EXTENSION__.device;   // { deviceId: 'office-iMac' } 或 null
   这一项」，以后不再问；拒绝只算这一次，同一次打开里不再追问，**关掉重开还会再问**。想收回的，用户在
   设置 → 扩展里改。`account.read`、`clipboard.write`、`share.file`、`haptic.tap` 与上面三条一样都是
   同意档：页面侧的入口只在已授予时才注入，按第 5.6 节那套**先判存在再画按钮**。
-- **装的时候看到什么**：来源、用途、年龄，加一句「第三方扩展，代码不经过我们审查」。不再列作者自报的
+- **装的时候看到什么**：来源、用途，加一句「第三方扩展，代码不经过我们审查」。不再列作者自报的
   能力清单。
 - **即使同意，也不是什么都能碰**：能碰到哪些电脑上的服务，由那台电脑上装的插件登记了什么决定；
   能调哪些电脑侧动作，由插件按自己的扩展 slug 声明并登记了什么决定（第 13 节）。手机侧那三条是
   App 内置的，你改不了。
 - **网页可以自行联网**：WebView 自带的网络请求和资源加载不经过 App bridge。扩展收到的内容可能被它发往其他服务，不要把 bridge 能力许可理解成整个网页的网络隔离。
 - 选择文件之前会说明交给哪个扩展，随后仍由用户在系统面板里选择；保存也由系统面板决定落点。
-- 「举报并在本机停用」会撤下手机上的扩展页，问题由用户在反馈页提交，不等于全局下架。
 - **动作名分两处查，顺序是「先手机、后电脑」**：
   - **手机那张表**（App 源码里）：只能由 App 做的事 —— 摆一条新对话、预填输入区、跳某一屏。
     这一档在 App 里、不在你的插件包里，**你改不了它**，要用新的得等 App 发一版；现有三条见下面。
@@ -514,7 +431,7 @@ window.__DSH_EXTENSION__.device;   // { deviceId: 'office-iMac' } 或 null
   判动作是否可用），别做一个点了没反应的按钮。
 - **手机侧目前内置的动作有三个**：
   - `chat.draft`，参数 `{ text: '一段正文' }`：把文本摆进一条**新对话的输入区**并切到那条对话 —— **不会替你发送**，用户自己按。正文超过 8000 字符会被截断。办成回 `{ ok: true, result: { opened: 'new-chat' } }`，正文是空的回 `action-bad-params`。
-  - `chat.draft.read`：读**打开这一页的那条会话**输入框里还没发出的字，回 `{ ok: true, result: { text } }`。只有从对话里的扩展卡或输入区上方那条可点状态条进来的页才拿得到；从设置页等地方直接打开时回 `action-no-conversation`，别当成失败去重试。空输入框回的是空字符串，不是失败。
+  - `chat.draft.read`：读**打开这一页的那条会话**输入框里还没发出的字，回 `{ ok: true, result: { text } }`。只有从对话里的扩展卡进来的页才拿得到；从设置页等地方直接打开时回 `action-no-conversation`，别当成失败去重试。空输入框回的是空字符串，不是失败。
   - `chat.draft.write`，参数 `{ text: '改写后的正文' }`：把文字放回**同一条会话的输入框**，不发送、不跳转，回 `{ ok: true, result: { updated: true } }`。你给的文字原样保留（不会替你 trim），超过 8000 字符截断；空文字回 `action-bad-params`。想做「一键恢复原文」，用第 5.7 节的 `storage` 自己存一份原文再写回来。
 - 后两条只会碰打开这一页的那条会话：会话身份由 App 从进页的地方带进来，页面上自己拼会话号没用。三个动作都要求 `host.action`，也都不会替你发送。
 - **配对凭据、设备凭据、宿主设置的写、任意文件读写永远拿不到**，这几样不在表里，
@@ -1613,3 +1530,84 @@ export function apply(ctx) {
   **插件卸载后宿主不会自动清掉旧处理函数**：在 `dispose` 里 `unregister`，否则要重启宿主才干净。
 - 调用路径不变：扩展页发 `{ kind: 'action', action: 'doThing', params }`，App 按 slug 调
   `/extension/action`，宿主按「扩展 slug + 动作名」查表；没登记仍是 `extension-action-unknown`。
+
+## 14. 两种发布形态：塞进插件包，或直接分发给 App
+
+前面第 8 节讲的是**把扩展塞进一个 DSH 插件包**发布 —— 用户装插件到电脑上，手机从那台电脑
+把扩展拉下来。这是老路，仍然可用。除此之外现在还有一条新路：**扩展作为独立产物直接分发到
+手机，不需要任何 DSH 插件、也不需要一台连着的电脑**。两条路的扩展源码（第 2 节那套
+`manifest.json` + `index.html` + 资源）完全一样，区别只在「怎么送进手机」和「数据从哪来」。
+
+### 14.1 新路：纯 APP 扩展产物
+
+新路里没有 `package.json`、没有 `cordis.patch.yml`、没有 `index.js`、没有宿主路由。你交出来的
+就是一个扩展目录（第 2 节那套），用本仓根目录的发布工具打成三件套：
+
+```
+node tools/extension-publish.mjs --ext <扩展目录> --out <产物目录> \
+  --channel stable --build 1 --base-url https://你的托管/ext/
+node tools/extension-publish.mjs --src <含多个扩展子目录的根> --out <产物目录> --check
+```
+
+产物是：
+
+- `<slug>-<version>.zip`：自包含整包，解压后根就是 `manifest.json` / `index.html` / 资源，
+  zip 内路径即落盘路径；
+- `<slug>-<version>.files.json`：逐文件清单（`path` / `size` / `sha256`），形状与 App 现有安装
+  器认的那份一致（见第 8 节末尾那条机械判据）；
+- `extensions-catalog.json`：目录清单，一条扩展一格，带 `slug` / `versionName` / `apiVersion` /
+  能力 / 展示元数据，以及 `archive`（整包地址 + size + sha256）与 `files`（逐文件清单地址）。
+  它同时保留 `manifestUrl` / `assetBaseUrl` / `fileCount` 三个旧字段，好让 App 现有安装路径
+  不改也能装。
+
+`slug` 取 `manifest.json` 的 `id`（没有就取目录名），收窄到字母数字点横线下划线、最长 64。
+版本取 `versionName` 或 `version`。整包 ≤ 20 MB、文件数 ≤ 400、单文件 ≤ 8 MB，入口页固定
+根目录 `index.html` —— 与第 8 节那套机械判据一字不差。`--check` 会核对产物与源码是否一致，
+发布前务必跑一遍。
+
+产物只发两处：**GitHub 固定预发布 tag `ext`（主源）**，以及从它自动同步的**镜像节点（加速）**。
+APP 插件**不进 APP 分发系统** —— 那套要注册应用、托管散文件，不便为扩展引入。`tools/extension-release.mjs`
+是发布编排（默认演练；加 `--apply` 且本机 `gh` 已登录才真发到 GitHub `ext`，镜像随后自动同步）。
+安装主路径是整包 zip + 本地解压；同一扩展在多份清单里 `slug` / `buildNumber` / `sha256` 必须一致，
+否则按来源不可信处理。
+
+### 14.2 新路的数据从哪来：`account.read`
+
+老路的整页扩展靠 `host.data`（第 5.5 节）从电脑上的插件取数。新路没有电脑侧插件，所以需要
+取数的扩展要换一种数据源。App 为此加了同意档能力 **`account.read`**：读**当前配对电脑上 DSH
+登录的 DeepSeek 账号余额**，只回余额与两条官方链接，不回资料、账号 ID 或任何凭据。
+
+页面侧入口（能力已授予时才存在，先判存在再画按钮）：
+
+```js
+if (!window.__dshExtension?.account) { /* 没这项能力，按钮别画 */ }
+const r = await window.__dshExtension.account.balance({
+  locale: navigator.language,
+  timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
+});
+// r: { ok, status, balance: { wallets, bonusWallets } | { status: 'failed' }, links: { usageUrl, topUpUrl } }
+```
+
+`account.read` 与 `host.data` 一样是同意档：第一次真正调用时 App 问用户一次，同意后按扩展记住、
+可在设置里撤销；撤销后 `account` 方法不再注入。电脑没连、未登录、账号服务不可用都会回带
+`code` 的失败响应，按第 5.5 节那套「先判形状再画人话」处理，别转圈。
+
+余额扩展（`ext-plugins/dsh-balance-plugin/`）是走这条路的样板：它的页面取数做了双通道 ——
+优先 `window.__dshExtension.account.balance(...)`，缺失时回退 `window.__dshHostFetch(...)`，
+所以旧插件形态下也能用，切到新产物后同一份页面直接走新通道。要照着做就抄它。
+
+### 14.3 现在的状态（动手前先看清）
+
+写扩展的人只需要知道：两条路都能用，扩展源码不用为分发形态改结构。但**新路目前还在落地中**：
+
+- 发布工具与发布编排脚本、账号能力 `account.read`、App 侧多源取数与安装都已实现；扩展市场
+  已拆成入口页 + APP / 设备两个列表页；
+- **还没发布上线**：GitHub `ext` tag 未发，所以本仓里还没有真正产出的 `extensions-catalog.json`
+  下发到用户。等发布后用户就能在扩展市场「装在 APP」那一档看到并直接装余额扩展；
+- 清单里保留的 `manifestUrl` / `assetBaseUrl` / `fileCount` 三个逐文件字段只是兜底 —— 安装主路径
+  走整包 zip，逐文件那条需要分发系统托管散文件，APP 插件不走它。
+
+所以：现在照第 8 节把扩展塞进插件包发布，用户能立刻用上；照本节做纯产物，产物能打出来、
+校验能过，但要等 App 多源安装上线后用户才能在市场里直接装。维护仓库的人看
+`docs/extension-distribution.md`（多源分发设计稿）与 `docs/extension-balance-cutover.md`
+（余额扩展切换清单）了解落地进度。
